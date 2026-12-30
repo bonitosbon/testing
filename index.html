@@ -38,7 +38,8 @@
   .detail { color:var(--soft); overflow-wrap:anywhere; }
   .status { font-size:14px; font-weight:600; padding:2px 10px; border-radius:6px; white-space:nowrap; background:var(--off-bg); color:var(--off); }
   .status.waiting { background:var(--wait-bg); color:var(--wait); }
-  .status.replied { background:var(--ok-bg); color:var(--ok); }
+  .status.sent, .status.replied { background:var(--ok-bg); color:var(--ok); }
+  .status.not_sent { background:var(--card); color:var(--bad); box-shadow:inset 0 0 0 1px var(--bad); }
   .empty { padding:48px 20px; text-align:center; color:var(--soft); background:var(--card); border:1px solid var(--line); border-radius:12px; }
   @media (max-width:600px) { .list li { grid-template-columns:1fr auto; } .list time { grid-column:1; } .list .status { grid-column:2; grid-row:1; } .list .body { grid-column:1 / -1; } .actions { width:100%; } .actions button { flex:1; } }
 </style>
@@ -76,10 +77,10 @@
 const N8N_URL = 'https://demophone.app.n8n.cloud/webhook/admin-calls';
 
 const $ = id => document.getElementById(id);
-const STATUS = { waiting: 'Waiting for reply', replied: 'Replied', repeat: 'Called again', opted_out: 'Opted out' };
+const STATUS = { waiting: 'Sending text', sent: 'Text sent', not_sent: 'Text not sent', replied: 'Replied', repeat: 'Called again', opted_out: 'Opted out', no_text: 'Can\'t be texted' };
 const ago = min => new Date(Date.now() - min * 60000).toISOString();
 const SAMPLE = [
-  { at: ago(4), caller: 'Maria Santos', status: 'waiting', detail: '' },
+  { at: ago(4), caller: 'Maria Santos', status: 'sent', detail: '' },
   { at: ago(38), caller: 'Daniel Brooks', status: 'replied', detail: 'Do you still have the 25 kg rice? I need two sacks.' },
   { at: ago(41), caller: 'Daniel Brooks', status: 'repeat', detail: '' },
   { at: ago(190), caller: 'Unknown caller', status: 'replied', detail: 'Are you open tomorrow? I want to order drinks for a party.' },
