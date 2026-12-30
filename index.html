@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Missed calls</title>
+<style>
+  :root { --bg:#f3f5f4; --card:#fff; --ink:#17211d; --soft:#5c6a64; --line:#dce3df; --main:#0b6b50; --on-main:#fff;
+          --wait:#8a5a00; --wait-bg:#fdf0d5; --ok:#0b6b50; --ok-bg:#dcf1e8; --off:#56615c; --off-bg:#e8ecea; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111714; --card:#1a221e; --ink:#e8eeeb; --soft:#9daba4; --line:#2c3732; --main:#5cc9a3; --on-main:#0c1f18;
+          --wait:#f2c675; --wait-bg:#3a2d12; --ok:#7fdcb9; --ok-bg:#153a2d; --off:#b3beb9; --off-bg:#29332e; --bad:#ff9d94; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, input { font:inherit; }
+  button { min-height:44px; padding:0 18px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  button.main { background:var(--main); border-color:var(--main); color:var(--on-main); font-weight:600; width:100%; }
+  button:disabled { opacity:.6; cursor:default; }
+  :focus-visible { outline:3px solid var(--main); outline-offset:2px; }
+  .sample { background:var(--wait-bg); color:var(--wait); text-align:center; padding:8px 16px; font-size:14px; }
+  #login { max-width:380px; margin:12vh auto 0; padding:0 16px; }
+  #login form { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:28px 24px; }
+  h1 { font-size:24px; line-height:1.2; margin:0 0 4px; }
+  .soft { color:var(--soft); margin:0; }
+  label { display:block; margin:18px 0 6px; font-weight:600; font-size:14px; }
+  input { width:100%; min-height:44px; padding:0 12px; border:1px solid var(--soft); border-radius:8px; background:var(--bg); color:var(--ink); }
+  #login button { margin-top:22px; }
+  .error { color:var(--bad); min-height:24px; margin:10px 0 0; font-size:14px; }
+  #admin { max-width:920px; margin:0 auto; padding:32px 16px 64px; }
+  header { display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; align-items:flex-end; margin-bottom:20px; }
+  .actions { display:flex; gap:8px; }
+  .list { list-style:none; margin:0; padding:0; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  .list li { display:grid; grid-template-columns:130px 1fr auto; gap:4px 20px; padding:16px 20px; align-items:start; }
+  .list li + li { border-top:1px solid var(--line); }
+  time { color:var(--soft); font-variant-numeric:tabular-nums; }
+  .who { font-weight:600; overflow-wrap:anywhere; }
+  .detail { color:var(--soft); overflow-wrap:anywhere; }
+  .status { font-size:14px; font-weight:600; padding:2px 10px; border-radius:6px; white-space:nowrap; background:var(--off-bg); color:var(--off); }
+  .status.waiting { background:var(--wait-bg); color:var(--wait); }
+  .status.replied { background:var(--ok-bg); color:var(--ok); }
+  .empty { padding:48px 20px; text-align:center; color:var(--soft); background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  @media (max-width:600px) { .list li { grid-template-columns:1fr auto; } .list time { grid-column:1; } .list .status { grid-column:2; grid-row:1; } .list .body { grid-column:1 / -1; } .actions { width:100%; } .actions button { flex:1; } }
+</style>
+</head>
+<body>
+<div class="sample" id="sample" hidden>Sample data. These callers are made up.</div>
+
+<main id="login">
+  <form>
+    <h1>Missed calls</h1>
+    <p class="soft">Andres Bodega admin</p>
+    <label for="user">Username</label>
+    <input id="user" autocomplete="username" autocapitalize="none" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button class="main" type="submit">Log in</button>
+    <p class="error" id="error" role="alert"></p>
+    <p class="soft" id="hint" hidden>For this preview, use admin and demo.</p>
+  </form>
+</main>
+
+<main id="admin" hidden>
+  <header>
+    <div><h1>Missed calls</h1><p class="soft" id="summary"></p></div>
+    <div class="actions"><button id="refresh">Refresh</button><button id="logout">Log out</button></div>
+  </header>
+  <p class="error" id="loadError" role="alert" hidden></p>
+  <ul class="list" id="list"></ul>
+  <div class="empty" id="empty" hidden>No missed calls yet. New ones will show up here.</div>
+</main>
+
+<script>
+// Paste the Production URL of the "Admin page login" box from n8n between the quotes.
+// While it is empty, the page shows made-up calls. Never put a password or real customer details in this file.
+const N8N_URL = '';
+
+const $ = id => document.getElementById(id);
+const STATUS = { waiting: 'Waiting for reply', replied: 'Replied', repeat: 'Called again', opted_out: 'Opted out' };
+const ago = min => new Date(Date.now() - min * 60000).toISOString();
+const SAMPLE = [
+  { at: ago(4), caller: 'Maria Santos', status: 'waiting', detail: '' },
+  { at: ago(38), caller: 'Daniel Brooks', status: 'replied', detail: 'Do you still have the 25 kg rice? I need two sacks.' },
+  { at: ago(41), caller: 'Daniel Brooks', status: 'repeat', detail: '' },
+  { at: ago(190), caller: 'Unknown caller', status: 'replied', detail: 'Are you open tomorrow? I want to order drinks for a party.' },
+  { at: ago(1500), caller: 'Grace Lee', status: 'opted_out', detail: '' }
+];
+let login = null, timer = null, lastTouch = 0;
+
+async function getCalls(who) {
+  if (!N8N_URL) return who.user === 'admin' && who.password === 'demo' ? { ok: true, calls: SAMPLE } : { ok: false };
+  const r = await fetch(N8N_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(who) });
+  if (!r.ok) throw new Error('n8n answered ' + r.status);
+  return r.json();
+}
+function when(iso) {
+  const d = new Date(iso), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? 'Today, ' + t : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + t;
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; }
+function show(calls) {
+  // textContent only: callers' words are never treated as page code.
+  $('list').replaceChildren(...calls.map(c => {
+    const li = document.createElement('li'), time = el('time', '', when(c.at)), body = el('div', 'body', '');
+    time.dateTime = c.at;
+    body.append(el('div', 'who', c.caller));
+    if (c.detail) body.append(el('div', 'detail', c.detail));
+    li.append(time, body, el('span', 'status ' + (STATUS[c.status] ? c.status : ''), STATUS[c.status] || 'Missed'));
+    return li;
+  }));
+  $('list').hidden = !calls.length; $('empty').hidden = !!calls.length;
+  const today = calls.filter(c => new Date(c.at).toDateString() === new Date().toDateString()).length;
+  $('summary').textContent = `${today} today, ${calls.length} in total`;
+}
+function logOut(message) {
+  login = null; clearInterval(timer); show([]);
+  $('admin').hidden = true; $('login').hidden = false; $('password').value = ''; $('error').textContent = message || ''; $('user').focus();
+}
+async function refresh() {
+  const mine = login; if (!mine) return;
+  $('refresh').disabled = true;
+  try {
+    const r = await getCalls(mine);
+    if (login !== mine) return;
+    if (!r.ok) return logOut('Please log in again.');
+    show(r.calls); $('loadError').hidden = true;
+  } catch { $('loadError').textContent = 'Could not reach n8n. This list may be out of date.'; $('loadError').hidden = false; }
+  finally { $('refresh').disabled = false; }
+}
+document.querySelector('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const button = e.target.querySelector('button'), who = { user: $('user').value.trim(), password: $('password').value };
+  button.disabled = true; $('error').textContent = '';
+  try {
+    const r = await getCalls(who);
+    if (!r.ok) { $('error').textContent = r.reason === 'locked' ? 'Too many tries. Wait 10 minutes, then try again.' : 'Wrong username or password.'; return; }
+    login = who; $('password').value = ''; show(r.calls); $('login').hidden = true; $('admin').hidden = false;
+    // Each refresh uses one n8n run, so it stops after 10 minutes without a click or key press.
+    lastTouch = Date.now(); clearInterval(timer);
+    timer = setInterval(() => { if (!document.hidden && Date.now() - lastTouch < 600000) refresh(); }, 30000);
+  } catch { $('error').textContent = 'Could not reach n8n. Check that the workflow is published.'; }
+  finally { button.disabled = false; }
+});
+$('refresh').addEventListener('click', refresh);
+$('logout').addEventListener('click', () => logOut());
+for (const n of ['click', 'keydown']) addEventListener(n, () => { lastTouch = Date.now(); });
+$('sample').hidden = $('hint').hidden = !!N8N_URL;
+</script>
+</body>
+</html>
